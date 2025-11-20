@@ -1,0 +1,499 @@
+ ##Decentralized Research Funding Protocol (DRFP)
+
+ ##Overview
+
+The Decentralized Research Funding Protocol (DRFP) is a comprehensive smart contract system built on the Stacks blockchain that manages scientific research grant applications, peer review processes, and automated fund distribution with transparent governance and reputation-based reviewer management.
+
+## Table of Contents
+
+- [Features](#features)
+- [Architecture](#architecture)
+- [Contract Constants](#contract-constants)
+- [Data Structures](#data-structures)
+- [Functions](#functions)
+- [Usage Guide](#usage-guide)
+- [Security Considerations](#security-considerations)
+- [Error Codes](#error-codes)
+
+---
+
+## Features
+
+### Core Capabilities
+
+-  **Grant Application Management**: Researchers can submit comprehensive grant applications with detailed project descriptions
+-  **Peer Review System**: Authorized reviewers can evaluate applications with scored assessments
+-  **Automated Fund Distribution**: Approved grants automatically distribute funds minus platform fees
+-  **Reputation System**: Reviewers earn reputation scores based on their contributions
+-  **Treasury Management**: Secure fund management with administrative controls
+-  **Transparent Governance**: All operations are recorded on-chain for full transparency
+-  **Configurable Parameters**: Flexible system settings for review thresholds and funding limits
+
+
+## Architecture
+
+### Smart Contract Design
+
+The DRFP smart contract follows a modular design pattern:
+
+```
+┌─────────────────────────────────────────┐
+│        DRFP Smart Contract              │
+├─────────────────────────────────────────┤
+│  Treasury Management                    │
+│  ├─ Deposit Funds                       │
+│  └─ Emergency Withdrawal                │
+├─────────────────────────────────────────┤
+│  Reviewer Management                    │
+│  ├─ Authorize Reviewers                 │
+│  └─ Track Reputation                    │
+├─────────────────────────────────────────┤
+│  Grant Application Lifecycle            │
+│  ├─ Submit Application                  │
+│  ├─ Peer Review                         │
+│  ├─ Finalize Decision                   │
+│  └─ Distribute Funds                    │
+├─────────────────────────────────────────┤
+│  Data Access & Analytics                │
+│  ├─ Grant Details                       │
+│  ├─ Reviewer Profiles                   │
+│  ├─ Treasury Summary                    │
+│  └─ Performance Metrics                 │
+└─────────────────────────────────────────┘
+```
+
+---
+
+## Contract Constants
+
+### Financial Parameters
+
+| Constant | Value | Description |
+|----------|-------|-------------|
+| `MINIMUM-GRANT-REQUEST-AMOUNT` | 1,000,000 µSTX | Minimum grant request (1 STX) |
+| `MAXIMUM-GRANT-REQUEST-AMOUNT` | 500,000,000,000 µSTX | Maximum grant request (500,000 STX) |
+| `PLATFORM-FEE-PERCENTAGE` | 2% | Platform fee on approved grants |
+
+### Review System Parameters
+
+| Constant | Value | Description |
+|----------|-------|-------------|
+| `MINIMUM-REVIEW-SCORE` | 0 | Minimum review score |
+| `MAXIMUM-REVIEW-SCORE` | 100 | Maximum review score |
+| `REQUIRED-APPROVAL-THRESHOLD` | 75 | Average score needed for approval |
+| `MINIMUM-REQUIRED-REVIEWS` | 3 | Minimum reviews before decision |
+| `MAXIMUM-REVIEW-PERIOD-BLOCKS` | 4,320 | Maximum review period (~30 days) |
+
+### Application Status Codes
+
+| Status Code | Value | Description |
+|-------------|-------|-------------|
+| `APPLICATION-STATUS-SUBMITTED` | 10 | Initial submission |
+| `APPLICATION-STATUS-UNDER-PEER-REVIEW` | 20 | Under review |
+| `APPLICATION-STATUS-FUNDING-APPROVED` | 30 | Approved for funding |
+| `APPLICATION-STATUS-FUNDING-REJECTED` | 40 | Rejected |
+| `APPLICATION-STATUS-FUNDS-DISTRIBUTED` | 50 | Funds distributed |
+
+---
+
+## Data Structures
+
+### Research Grant Applications
+
+```clarity
+{
+  application-identifier: uint,
+  principal-investigator: principal,
+  research-project-title: (string-ascii 250),
+  detailed-project-description: (string-ascii 1500),
+  requested-funding-amount: uint,
+  current-application-status: uint,
+  block-height-at-submission: uint,
+  application-deadline-block: uint,
+  accumulated-review-scores: uint,
+  total-reviews-received: uint,
+  actual-distributed-amount: uint,
+  platform-fee-collected: uint
+}
+```
+
+### Authorized Peer Reviewers
+
+```clarity
+{
+  reviewer-principal: principal,
+  active-reviewer-status: bool,
+  completed-review-count: uint,
+  current-reputation-score: uint,
+  specialization-areas: (string-ascii 200),
+  reviewer-since-block: uint
+}
+```
+
+### Submitted Peer Reviews
+
+```clarity
+{
+  application-identifier: uint,
+  reviewing-principal: principal,
+  numerical-quality-score: uint,
+  detailed-review-feedback: (string-ascii 750),
+  review-submission-block: uint,
+  reviewer-expertise-confidence: uint
+}
+```
+
+---
+
+## Functions
+
+### Public Functions
+
+#### Treasury Management
+
+##### `deposit-funds-to-treasury`
+**Purpose**: Administrator deposits funds into the protocol treasury.
+
+**Parameters**:
+- `deposit-amount` (uint): Amount of STX to deposit
+
+**Returns**: `(ok uint)` - Deposited amount
+
+**Access**: Administrator only
+
+**Example**:
+```clarity
+(contract-call? .drfp deposit-funds-to-treasury u100000000)
+```
+
+---
+
+##### `emergency-treasury-withdrawal`
+**Purpose**: Emergency withdrawal of available treasury funds.
+
+**Parameters**:
+- `withdrawal-amount` (uint): Amount to withdraw
+
+**Returns**: `(ok uint)` - Withdrawn amount
+
+**Access**: Administrator only
+
+---
+
+#### Reviewer Management
+
+##### `manage-reviewer-authorization`
+**Purpose**: Add or update authorized peer reviewers.
+
+**Parameters**:
+- `reviewer-address` (principal): Reviewer's principal address
+- `authorization-status` (bool): Active/inactive status
+- `expertise-areas` (string-ascii 200): Areas of expertise
+
+**Returns**: `(ok string-ascii)` - Status message
+
+**Access**: Administrator only
+
+**Example**:
+```clarity
+(contract-call? .drfp manage-reviewer-authorization 
+  'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM
+  true
+  "Quantum Computing, AI, Cryptography")
+```
+
+---
+
+#### Grant Application Lifecycle
+
+##### `submit-research-grant-application`
+**Purpose**: Submit a new research grant application.
+
+**Parameters**:
+- `project-title` (string-ascii 250): Project title
+- `project-description` (string-ascii 1500): Detailed description
+- `funding-request-amount` (uint): Requested funding in µSTX
+- `review-deadline-in-blocks` (uint): Review period in blocks
+
+**Returns**: `(ok uint)` - New application ID
+
+**Access**: Any user
+
+**Example**:
+```clarity
+(contract-call? .drfp submit-research-grant-application
+  "Quantum Entanglement Research"
+  "This project aims to explore novel quantum entanglement phenomena..."
+  u50000000000
+  u2160)
+```
+
+---
+
+##### `submit-comprehensive-peer-review`
+**Purpose**: Submit a peer review for an application.
+
+**Parameters**:
+- `application-id` (uint): Application to review
+- `quality-assessment-score` (uint): Score (0-100)
+- `detailed-feedback` (string-ascii 750): Review comments
+- `expertise-confidence-level` (uint): Confidence level (1-5)
+
+**Returns**: `(ok string-ascii)` - Status message
+
+**Access**: Authorized reviewers only
+
+**Example**:
+```clarity
+(contract-call? .drfp submit-comprehensive-peer-review
+  u1000
+  u85
+  "Strong methodology with innovative approach..."
+  u4)
+```
+
+---
+
+##### `finalize-grant-funding-decision`
+**Purpose**: Finalize the funding decision for a grant application.
+
+**Parameters**:
+- `application-id` (uint): Application to finalize
+- `funding-approved` (bool): Approval decision
+
+**Returns**: `(ok uint)` - Final status code
+
+**Access**: Administrator only
+
+**Requirements**:
+- Minimum 3 reviews received
+- Average score ≥75 for approval
+
+---
+
+##### `distribute-approved-grant-funds`
+**Purpose**: Distribute funds to approved grant recipients.
+
+**Parameters**:
+- `application-id` (uint): Approved application ID
+
+**Returns**: `(ok uint)` - Net distributed amount
+
+**Access**: Administrator only
+
+**Note**: Automatically deducts 2% platform fee
+
+---
+
+### Read-Only Functions
+
+##### `get-grant-application-details`
+**Purpose**: Retrieve full application details.
+
+**Parameters**:
+- `application-id` (uint): Application ID
+
+**Returns**: `(optional {...})` - Application data or none
+
+---
+
+##### `get-reviewer-profile`
+**Purpose**: Get reviewer profile information.
+
+**Parameters**:
+- `reviewer-address` (principal): Reviewer's address
+
+**Returns**: `(optional {...})` - Reviewer data or none
+
+---
+
+##### `get-submitted-review-details`
+**Purpose**: Retrieve a specific review.
+
+**Parameters**:
+- `application-id` (uint): Application ID
+- `reviewer-address` (principal): Reviewer's address
+
+**Returns**: `(optional {...})` - Review data or none
+
+---
+
+##### `get-treasury-financial-summary`
+**Purpose**: Get treasury financial overview.
+
+**Returns**: Object with:
+- `total-treasury-balance`
+- `cumulative-distributed-funds`
+- `available-treasury-funds`
+- `total-platform-fees-collected`
+
+---
+
+##### `get-application-performance-metrics`
+**Purpose**: Calculate performance metrics for an application.
+
+**Parameters**:
+- `application-id` (uint): Application ID
+
+**Returns**: Object with:
+- `weighted-average-score`
+- `review-completion-percentage`
+- `funding-efficiency-ratio`
+
+---
+
+##### `get-protocol-configuration-parameters`
+**Purpose**: Retrieve all protocol configuration settings.
+
+**Returns**: Complete configuration object
+
+---
+
+##### `verify-administrative-access`
+**Purpose**: Check if an address has admin privileges.
+
+**Parameters**:
+- `user-address` (principal): Address to check
+
+**Returns**: `bool` - true if administrator
+
+---
+
+## Usage Guide
+
+### For Researchers
+
+#### 1. Submit a Grant Application
+
+```clarity
+;; Step 1: Prepare your application
+(contract-call? .drfp submit-research-grant-application
+  "AI for Climate Change Prediction"
+  "This research will develop advanced machine learning models..."
+  u75000000000  ;; 75,000 STX
+  u2880)        ;; ~20 days review period
+
+;; Step 2: Wait for peer reviews
+;; Step 3: Check application status
+(contract-call? .drfp get-grant-application-details u1000)
+```
+
+### For Reviewers
+
+#### 1. Get Authorized
+
+Contact the protocol administrator to be added as a reviewer.
+
+#### 2. Submit Reviews
+
+```clarity
+(contract-call? .drfp submit-comprehensive-peer-review
+  u1000  ;; Application ID
+  u80    ;; Quality score
+  "Excellent research design with clear methodology. The proposed timeline is realistic..."
+  u5)    ;; High confidence
+```
+
+### For Administrators
+
+#### 1. Fund the Treasury
+
+```clarity
+(contract-call? .drfp deposit-funds-to-treasury u1000000000000)
+```
+
+#### 2. Authorize Reviewers
+
+```clarity
+(contract-call? .drfp manage-reviewer-authorization
+  'ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM
+  true
+  "Biotechnology, Genomics")
+```
+
+#### 3. Finalize Funding Decisions
+
+```clarity
+;; Check if minimum reviews met
+(contract-call? .drfp get-application-performance-metrics u1000)
+
+;; Approve or reject
+(contract-call? .drfp finalize-grant-funding-decision u1000 true)
+```
+
+#### 4. Distribute Funds
+
+```clarity
+(contract-call? .drfp distribute-approved-grant-funds u1000)
+```
+
+---
+
+## Security Considerations
+
+### Access Control
+
+- **Administrator Functions**: Only the protocol administrator can:
+  - Deposit/withdraw treasury funds
+  - Authorize reviewers
+  - Finalize funding decisions
+  - Distribute funds
+
+- **Reviewer Functions**: Only authorized reviewers can:
+  - Submit peer reviews
+  - Build reputation scores
+
+### Input Validation
+
+All functions include comprehensive input validation:
+-  Application IDs validated
+-  Principal addresses checked (not burn address)
+-  String inputs must be non-empty
+-  Funding amounts within defined ranges
+-  Review scores within 0-100 range
+-  Confidence levels within 1-5 range
+
+### State Management
+
+- **Immutable Application IDs**: Auto-incrementing, cannot be reused
+- **Status Transitions**: Strictly enforced status workflow
+- **One Review Per Reviewer**: Prevents duplicate reviews
+- **Deadline Enforcement**: Reviews rejected after deadline
+
+### Financial Security
+
+- **Platform Fee**: Automatic 2% deduction on distributions
+- **Balance Checks**: Ensures sufficient treasury funds before distribution
+- **Double-Distribution Prevention**: Funds can only be distributed once per application
+
+
+## Error Codes
+### Access Control Errors (200-299)
+
+| Error Code | Constant | Description |
+|------------|----------|-------------|
+| u200 | `ERR-UNAUTHORIZED-ACCESS` | Caller lacks required permissions |
+| u201 | `ERR-INSUFFICIENT-PRIVILEGES` | Insufficient privileges for operation |
+| u202 | `ERR-REVIEWER-NOT-AUTHORIZED` | Reviewer not authorized |
+
+### Data Validation Errors (300-399)
+
+| Error Code | Constant | Description |
+|------------|----------|-------------|
+| u300 | `ERR-GRANT-NOT-FOUND` | Application ID does not exist |
+| u301 | `ERR-INVALID-FUNDING-AMOUNT` | Funding amount out of range |
+| u302 | `ERR-INVALID-REVIEW-SCORE` | Review score invalid |
+| u303 | `ERR-GRANT-ALREADY-EXISTS` | Application already exists |
+| u304 | `ERR-REVIEW-ALREADY-SUBMITTED` | Reviewer already submitted review |
+| u305 | `ERR-INVALID-INPUT-DATA` | Input data validation failed |
+
+### Business Logic Errors (400-499)
+
+| Error Code | Constant | Description |
+|------------|----------|-------------|
+| u400 | `ERR-APPLICATION-DEADLINE-EXCEEDED` | Review deadline has passed |
+| u401 | `ERR-INSUFFICIENT-CONTRACT-BALANCE` | Insufficient treasury balance |
+| u402 | `ERR-INVALID-GRANT-STATUS-TRANSITION` | Invalid status transition |
+| u403 | `ERR-GRANT-NOT-ELIGIBLE-FOR-DISTRIBUTION` | Grant not approved |
+| u404 | `ERR-FUNDS-ALREADY-DISTRIBUTED` | Funds already distributed |
+| u405 | `ERR-MINIMUM-REVIEWS-NOT-REACHED` | Need more reviews |
